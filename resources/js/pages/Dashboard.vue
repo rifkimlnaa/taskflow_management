@@ -10,6 +10,7 @@ import {
     ArrowUpRight,
     CalendarDays,
     CheckCircle2,
+    Activity,
 } from '@lucide/vue';
 import { dashboard } from '@/routes';
 
@@ -33,8 +34,7 @@ type Stats = {
 };
 
 const props = defineProps<{
-    stats: Stats;
-    tasks: Task[];
+    stats: Stats; tasks: Task[]; priorityStats?: { high:number; medium:number; low:number }; subtaskStats?: { total:number; completed:number }; subtaskTasks?: any[]; weeklyActivity?: {label:string;date:string;count:number}[]; recentActivities?: any[]; projectOverview?: any[]; upcomingTasks?: Task[];
 }>();
 
 defineOptions({
@@ -165,6 +165,12 @@ const deadlineClass = (task: Task) => {
 
     return '';
 };
+const upcoming = computed(() => props.upcomingTasks ?? props.tasks.filter(t => t.status !== 'completed' && t.due_date).sort((a,b) => (a.due_date||'').localeCompare(b.due_date||'')).slice(0,5));
+const maxWeekly = computed(() => Math.max(1, ...(props.weeklyActivity ?? []).map(x => x.count)));
+const subtaskPercent = computed(() => props.subtaskStats?.total ? Math.round(props.subtaskStats.completed * 100 / props.subtaskStats.total) : 0);
+const activityLabel = (type:string) => ({task_created:'Tugas dibuat',task_completed:'Tugas diselesaikan',task_deleted:'Tugas dihapus',task_updated:'Tugas diperbarui',subtask_created:'Subtask ditambahkan',subtask_completed:'Subtask selesai',subtask_deleted:'Subtask dihapus',subtask_reopened:'Subtask dibuka kembali',subtask_updated:'Subtask diperbarui',project_created:'Proyek dibuat',project_updated:'Proyek diperbarui',project_deleted:'Proyek dihapus'} as Record<string,string>)[type] ?? type;
+const upcomingCountdown = (date:string|null) => { if(!date)return 'Tanpa deadline'; const due=new Date(date+'T00:00:00');const today=new Date();today.setHours(0,0,0,0);const days=Math.ceil((due.getTime()-today.getTime())/86400000);return days<0?`Terlambat ${Math.abs(days)} hari`:days===0?'Deadline hari ini':days===1?'Besok':`${days} hari lagi`};
+const upcomingPriorityClass = (priority:string) => priority==='high'?'text-red-600':priority==='medium'?'text-amber-600':'text-muted-foreground';
 </script>
 
 <template>
@@ -369,5 +375,15 @@ const deadlineClass = (task: Task) => {
                 </div>
             </article>
         </section>
+
+        <section class="grid gap-5 xl:grid-cols-2">
+            <article class="rounded-2xl border border-sidebar-border/70 bg-card p-5">
+                <div class="flex items-center justify-between"><div><h2 class="font-semibold">Aktivitas Mingguan</h2><p class="mt-1 text-sm text-muted-foreground">Jumlah tugas diselesaikan selama 7 hari terakhir.</p></div><Activity class="size-4 text-primary"/></div>
+                <div class="mt-5 flex h-36 items-end gap-2"> <div v-for="day in weeklyActivity||[]" :key="day.date" class="flex flex-1 flex-col items-center gap-2"><span class="text-xs text-muted-foreground">{{day.count}}</span><div class="w-full max-w-8 rounded-t-md bg-primary/70" :style="{height:Math.max(6,day.count/maxWeekly*90)+'px'}"/><span class="text-[10px] text-muted-foreground">{{day.label}}</span></div></div>
+            </article>
+            <article class="rounded-2xl border border-sidebar-border/70 bg-card p-5"><h2 class="font-semibold">Prioritas Tugas</h2><p class="mt-1 text-sm text-muted-foreground">Tugas aktif berdasarkan tingkat prioritas.</p><div class="mt-5 space-y-3"><div v-for="p in [{label:'Tinggi',value:priorityStats?.high||0,color:'bg-red-500'},{label:'Sedang',value:priorityStats?.medium||0,color:'bg-amber-500'},{label:'Rendah',value:priorityStats?.low||0,color:'bg-blue-500'}]" :key="p.label"><div class="flex justify-between text-sm"><span>{{p.label}}</span><b>{{p.value}}</b></div><div class="mt-1 h-2 rounded-full bg-muted"><div class="h-full rounded-full" :class="p.color" :style="{width:(stats.total?100*p.value/stats.total:0)+'%'}"/></div></div><div class="mt-4"><div class="flex justify-between text-sm"><span>Progres Subtask</span><b>{{subtaskStats?.completed||0}} / {{subtaskStats?.total||0}}</b></div><div class="mt-1 h-2 rounded-full bg-muted"><div class="h-full rounded-full bg-emerald-500" :style="{width:subtaskPercent+'%'}"/></div></div></div></article>
+        </section>
+        <section class="grid gap-5 xl:grid-cols-2"><article class="rounded-2xl border border-sidebar-border/70 bg-card p-5"><h2 class="font-semibold">Upcoming Tasks</h2><p class="mt-1 text-sm text-muted-foreground">Deadline terdekat yang belum selesai.</p><div v-if="upcoming.length" class="mt-4 divide-y"><div v-for="task in upcoming" :key="task.id" class="flex flex-wrap items-center justify-between gap-3 py-3"><div><p class="font-medium">{{task.title}}</p><p class="mt-1 text-xs text-muted-foreground">{{formatDate(task.due_date)}}</p></div><span class="text-xs font-semibold" :class="upcomingPriorityClass(task.priority)">{{upcomingCountdown(task.due_date)}}</span></div></div><p v-else class="py-8 text-center text-sm text-muted-foreground">Tidak ada deadline mendatang.</p></article><article class="rounded-2xl border border-sidebar-border/70 bg-card p-5"><h2 class="font-semibold">Aktivitas Terbaru</h2><div v-if="recentActivities?.length" class="mt-4 space-y-3"><div v-for="activity in recentActivities" :key="activity.id" class="flex gap-3"><span class="mt-1 size-2 shrink-0 rounded-full bg-primary"/><div><p class="text-sm">{{activity.description}}</p><p class="mt-1 text-xs text-muted-foreground">{{new Date(activity.created_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}}</p></div></div></div><p v-else class="py-8 text-center text-sm text-muted-foreground">Aktivitas akan muncul saat kamu mulai bekerja.</p></article></section>
+        <section v-if="projectOverview?.length" class="rounded-2xl border border-sidebar-border/70 bg-card p-5"><div class="flex items-center justify-between"><h2 class="font-semibold">Project Overview</h2><a href="/projects" class="text-sm text-primary">Lihat semua</a></div><div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><div v-for="project in projectOverview" :key="project.id" class="rounded-xl border p-4"><div class="flex items-center gap-2"><span class="size-2.5 rounded-full" :style="{background:project.color}"/><span class="font-medium">{{project.name}}</span></div><p class="mt-2 text-xs text-muted-foreground">{{project.completed_tasks_count||0}} / {{project.tasks_count||0}} tugas selesai</p></div></div></section>
     </div>
 </template>

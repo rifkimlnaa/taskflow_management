@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { LayoutGrid, ListTodo } from '@lucide/vue';
+import { LayoutGrid, ListTodo, CalendarDays, FolderKanban } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -23,11 +23,9 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
-    {
-        title: 'Tasks',
-        href: '/tasks',
-        icon: ListTodo,
-    },
+    { title: 'Tasks', href: '/tasks', icon: ListTodo },
+    { title: 'Projects', href: '/projects', icon: FolderKanban },
+    { title: 'Calendar', href: '/calendar', icon: CalendarDays },
 ];
 </script>
 
